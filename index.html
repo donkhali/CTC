@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binance Spot Advanced Calculator by Don Khali</title>
+    
+    <!-- ICONO VECTORIAL (SVG) PARA PESTAÑA DEL NAVEGADOR -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0e11'/><circle cx='50' cy='50' r='28' fill='%23fcd535'/><path d='M35 60 L48 45 L58 52 L68 35' stroke='%230b0e11' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='68' cy='35' r='5' fill='%230ecb81'/></svg>">
+
+    <!-- ICONO DE ALTA CALIDAD PARA PANTALLA DE INICIO EN EL TELÉFONO -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0e11'/><circle cx='50' cy='50' r='28' fill='%23fcd535'/><path d='M35 60 L48 45 L58 52 L68 35' stroke='%230b0e11' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='68' cy='35' r='5' fill='%230ecb81'/></svg>">
+
+    <!-- CCXT Navegador CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/ccxt@4.4.14/dist/ccxt.browser.min.js"></script>
+    
+    <style>
+        /* PALETA DE COLORES OFICIAL DE BINANCE */
+        :root {
+            --bn-bg-main: #0b0e11;       /* Fondo principal profundo */
+            --bn-bg-card: #181a20;       /* Fondo de tarjetas e interfaz */
+            --bn-bg-input: #242830;      /* Fondo de campos de entrada */
+            --bn-border: #2b3139;        /* Bordes sutiles */
+            --bn-yellow: #fcd535;        /* Amarillo Binance principal */
+            --bn-yellow-hover: #e5c230;  
+            --bn-text-main: #eaecef;     /* Texto principal claro */
+            --bn-text-muted: #848e9c;    /* Texto secundario/gris */
+            --bn-green: #0ecb81;         /* Verde Binance (Buy/Profit) */
+            --bn-red: #f6465d;           /* Rojo Binance (Sell/Loss) */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+            background-color: var(--bn-bg-main);
+            color: var(--bn-text-main);
+            padding: 1.5rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        header {
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--bn-border);
+            padding-bottom: 1rem;
+        }
+
+        header h1 { font-size: 1.5rem; font-weight: 600; }
+        header h1 span { color: var(--bn-yellow); }
+        header p { color: var(--bn-text-muted); font-size: 0.85rem; margin-top: 0.2rem; }
+
+        /* DISEÑO RESPONSIVE FLUIDO */
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 880px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background-color: var(--bn-bg-card);
+            border: 1px solid var(--bn-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group.no-margin { margin-bottom: 0; }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--bn-text-muted);
+            margin-bottom: 0.4rem;
+            font-weight: 500;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .input-wrapper span {
+            position: absolute;
+            left: 0.75rem;
+            color: var(--bn-text-muted);
+            font-size: 0.85rem;
+        }
+        .input-wrapper input { padding-left: 1.8rem; }
+
+        input {
+            width: 100%;
+            background-color: var(--bn-bg-input);
+            border: 1px solid transparent;
+            padding: 0.65rem 0.75rem;
+            border-radius: 8px;
+            color: var(--bn-text-main);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        input:focus { border-color: var(--bn-yellow); }
+
+        /* Buscador CCXT */
+        .search-box { display: flex; gap: 0.5rem; }
+        .btn-yellow {
+            background-color: var(--bn-yellow);
+            color: #12161c;
+            border: none;
+            padding: 0 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn-yellow:hover { background-color: var(--bn-yellow-hover); }
+        .btn-yellow:disabled { background-color: var(--bn-text-muted); cursor: not-allowed; }
+
+        /* Atajos de Porcentaje */
+        .pct-group { display: flex; gap: 0.3rem; margin-top: 0.4rem; }
+        .pct-btn {
+            background-color: var(--bn-bg-input);
+            border: 1px solid var(--bn-border);
+            color: var(--bn-text-muted);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .pct-btn:hover { border-color: var(--bn-yellow); color: var(--bn-text-main); }
+
+        /* CONTENEDORES DE RESULTADOS ESCENARIOS (TP / SL) */
+        .scenarios-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .scenario-box {
+            border-radius: 12px;
+            padding: 1.2rem;
+            border: 1px solid var(--bn-border);
+            background-color: var(--bn-bg-main);
+        }
+        .scenario-box.tp-active { border-left: 5px solid var(--bn-green); }
+        .scenario-box.sl-active { border-left: 5px solid var(--bn-red); }
+
+        .scenario-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .grid-data {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+        }
+        .data-item span { display: block; font-size: 0.75rem; color: var(--bn-text-muted); }
+        .data-item strong { font-size: 1.1rem; }
+
+        #feed-status { font-size: 0.75rem; color: var(--bn-yellow); margin-top: 0.3rem; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Binance <span>Spot Advanced Engine</span></h1>
+        <p>Cálculo analítico de comisiones asimétricas, ejecuciones Take Profit y Stop Loss con API de CCXT</p>
+    </header>
+
+    <div class="layout">
+        <!-- BLOQUE IZQUIERDO: CONFIGURACIÓN DE PARÁMETROS -->
+        <div class="card">
+            <!-- Buscador en tiempo real -->
+            <div class="form-group">
+                <label>🔍 Par de Mercado (Binance Feed)</label>
+                <div class="search-box">
+                    <input type="text" id="asset-symbol" value="TRX/USDT" placeholder="Ej: SOL/USDT" style="text-transform: uppercase;">
+                    <button class="btn-yellow" id="fetch-btn" onclick="getLivePrice()">Buscar</button>
+                </div>
+                <div id="feed-status">Cargando datos...</div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group no-margin">
+                    <label>Monto de Inversión</label>
+                    <div class="input-wrapper"><span>$</span><input type="number" id="in-investment" value="10" oninput="calcularEstrategia()"></div>
+                </div>
+                <div class="form-group no-margin">
+                    <label>Precio de Compra (Entry)</label>
+                    <div class="input-wrapper"><span>$</span><input type="number" id="in-buy-price" value="0.12" step="0.0001" oninput="calcularEstrategia()"></div>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group no-margin">
+                    <label>Comisión de Compra (%)</label>
+                    <input type="number" id="in-fee-buy" value="0.1" step="0.01" oninput="calcularEstrategia()">
+                </div>
+                <div class="form-group no-margin">
+                    <label>Comisión de Venta (%)</label>
+                    <input type="number" id="in-fee-sell" value="0.1" step="0.01" oninput="calcularEstrategia()">
+                </div>
+            </div>
+
+            <!-- Campo Take Profit con porcentajes -->
+            <div class="form-group">
+                <label>Objetivo Take Profit (Precio USD)</label>
+                <div class="input-wrapper"><span>$</span><input type="number" id="in-tp-price" value="0.132" step="0.0001" oninput="calcularEstrategia()"></div>
+                <div class="pct-group">
+                    <button class="pct-btn" onclick="shortcutPrice('tp', 5)">+5%</button>
+                    <button class="pct-btn" onclick="shortcutPrice('tp', 10)">+10%</button>
+                    <button class="pct-btn" onclick="shortcutPrice('tp', 20)">+20%</button>
+                </div>
+            </div>
+
+            <!-- Campo Stop Loss con porcentajes -->
+            <div class="form-group">
+                <label>Protección Stop Loss (Precio USD)</label>
+                <div class="input-wrapper"><span>$</span><input type="number" id="in-sl-price" value="0.1176" step="0.0001" oninput="calcularEstrategia()"></div>
+                <div class="pct-group">
+                    <button class="pct-btn" onclick="shortcutPrice('sl', -2)">-2%</button>
+                    <button class="pct-btn" onclick="shortcutPrice('sl', -5)">-5%</button>
+                    <button class="pct-btn" onclick="shortcutPrice('sl', -10)">-10%</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BLOQUE DERECHO: SIMULACIÓN DE ESCENARIOS SIMULTÁNEOS -->
+        <div class="card scenarios-container">
+            
+            <div style="font-size: 0.8rem; color: var(--bn-text-muted); display: flex; justify-content: space-between;">
+                <span>Unidades de Activo Adquiridas:</span>
+                <span id="out-units" style="color: var(--bn-text-main); font-weight: 600;">0.000000</span>
+            </div>
+
+            <!-- Escenario 1: Take Profit -->
+            <div class="scenario-box tp-active">
+                <div class="scenario-title">
+                    <span>🟢 ESCENARIO: ESCAPE TAKE PROFIT</span>
+                    <span id="tp-roi" style="color: var(--bn-green);">+0.00% ROI</span>
+                </div>
+                <div class="grid-data">
+                    <div class="data-item"><span>Beneficio Neto</span><strong id="tp-net" style="color: var(--bn-green);">$0.00</strong></div>
+                    <div class="data-item"><span>Capital de Salida</span><strong id="tp-payout">$0.00</strong></div>
+                    <div class="data-item"><span>Comisión de Entrada</span><strong id="tp-fee-b" style="color:var(--bn-text-muted);">$0.00</strong></div>
+                    <div class="data-item"><span>Comisión de Salida</span><strong id="tp-fee-s" style="color:var(--bn-text-muted);">$0.00</strong></div>
+                </div>
+            </div>
+
+            <!-- Escenario 2: Stop Loss -->
+            <div class="scenario-box sl-active">
+                <div class="scenario-title">
+                    <span>🔴 ESCENARIO: CORTE STOP LOSS</span>
+                    <span id="sl-roi" style="color: var(--bn-red);">-0.00% ROI</span>
+                </div>
+                <div class="grid-data">
+                    <div class="data-item"><span>Pérdida Neta</span><strong id="sl-net" style="color: var(--bn-red);">$0.00</strong></div>
+                    <div class="data-item"><span>Capital de Salida</span><strong id="sl-payout">$0.00</strong></div>
+                    <div class="data-item"><span>Comisión de Entrada</span><strong id="sl-fee-b" style="color:var(--bn-text-muted);">$0.00</strong></div>
+                    <div class="data-item"><span>Comisión de Salida</span><strong id="sl-fee-s" style="color:var(--bn-text-muted);">$0.00</strong></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    // Inicialización API CCXT para Binance libre de restricciones CORS comunes de consulta
+    const bncExchange = new ccxt.binance({ 'enableRateLimit': true });
+
+    async function getLivePrice() {
+        const symbol = document.getElementById('asset-symbol').value.trim().toUpperCase();
+        const btn = document.getElementById('fetch-btn');
+        const status = document.getElementById('feed-status');
+
+        if(!symbol) return;
+
+        btn.disabled = true;
+        status.style.display = 'block';
+        status.style.color = 'var(--bn-yellow)';
+        status.textContent = `Conectando con el mercado...`;
+
+        try {
+            // RUTA PRINCIPAL: Intento de consulta mediante CCXT CDN
+            const ticker = await bncExchange.fetchTicker(symbol);
+            const livePrice = ticker.last;
+
+            if(livePrice && !isNaN(livePrice)) {
+                document.getElementById('in-buy-price').value = livePrice;
+                status.style.color = 'var(--bn-green)';
+                status.textContent = `Conectado. Precio de mercado: $${livePrice}`;
+                
+                shortcutPrice('tp', 5);
+                shortcutPrice('sl', -2);
+            }
+        } catch (e) {
+            console.warn("CCXT bloqueado o inaccesible. Activando Plan B (Ruta alterna de respaldo)...", e);
+            
+            // RUTA DE RESPALDO: Ejecución por fetch directo al endpoint público de Binance (Evita fallos CORS locales)
+            try {
+                const cleanSymbol = symbol.replace('/', '');
+                status.textContent = `Intentando ruta alterna de respaldo...`;
+                
+                const response = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${cleanSymbol}`);
+                if (!response.ok) throw new Error("Par inválido en el exchange de respaldo");
+                
+                const data = await response.json();
+                
+                if(data.price) {
+                    const livePrice = parseFloat(data.price);
+                    document.getElementById('in-buy-price').value = livePrice;
+                    status.style.color = 'var(--bn-green)';
+                    status.textContent = `Conectado (Respaldo). Precio: $${livePrice}`;
+                    
+                    shortcutPrice('tp', 5);
+                    shortcutPrice('sl', -2);
+                }
+            } catch (innerError) {
+                console.error("Ambas conexiones han fallado", innerError);
+                status.style.color = 'var(--bn-red)';
+                status.textContent = '❌ Error: Conexión con Binance bloqueada por tu operador de red. Activa tus datos móviles o una VPN.';
+            }
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function calcularEstrategia() {
+        const investment = parseFloat(document.getElementById('in-investment').value);
+        const buyPrice = parseFloat(document.getElementById('in-buy-price').value);
+        const feeBuyPct = parseFloat(document.getElementById('in-fee-buy').value) / 100;
+        const feeSellPct = parseFloat(document.getElementById('in-fee-sell').value) / 100;
+        const tpPrice = parseFloat(document.getElementById('in-tp-price').value);
+        const slPrice = parseFloat(document.getElementById('in-sl-price').value);
+
+        if(isNaN(investment) || isNaN(buyPrice) || buyPrice <= 0 || investment <= 0) return;
+
+        // 1. Unidades iniciales compradas (Soporta precisión para tokens económicos)
+        const units = investment / buyPrice;
+        document.getElementById('out-units').textContent = units.toFixed(6);
+
+        // 2. Comisión fija de la orden de compra
+        const buyFeeUSD = investment * feeBuyPct;
+
+        // --- CÓMPUTO ESCENARIO TAKE PROFIT ---
+        if(!isNaN(tpPrice) && tpPrice > 0) {
+            const grossPayoutTP = units * tpPrice;
+            const sellFeeTP = grossPayoutTP * feeSellPct;
+            const netPayoutTP = grossPayoutTP - sellFeeTP;
+            const netProfitTP = netPayoutTP - investment - buyFeeUSD;
+            const roiTP = (netProfitTP / (investment + buyFeeUSD)) * 100;
+
+            document.getElementById('tp-roi').textContent = `${roiTP >= 0 ? '+' : ''}${roiTP.toFixed(2)}% ROI`;
+            document.getElementById('tp-net').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(netProfitTP);
+            document.getElementById('tp-payout').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(netPayoutTP);
+            document.getElementById('tp-fee-b').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(buyFeeUSD);
+            document.getElementById('tp-fee-s').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(sellFeeTP);
+        }
+
+        // --- CÓMPUTO ESCENARIO STOP LOSS ---
+        if(!isNaN(slPrice) && slPrice > 0) {
+            const grossPayoutSL = units * slPrice;
+            const sellFeeSL = grossPayoutSL * feeSellPct;
+            const netPayoutSL = grossPayoutSL - sellFeeSL;
+            const netLossSL = netPayoutSL - investment - buyFeeUSD;
+            const roiSL = (netLossSL / (investment + buyFeeUSD)) * 100;
+
+            document.getElementById('sl-roi').textContent = `${roiSL.toFixed(2)}% ROI`;
+            document.getElementById('sl-net').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(netLossSL);
+            document.getElementById('sl-payout').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(netPayoutSL);
+            document.getElementById('sl-fee-b').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(buyFeeUSD);
+            document.getElementById('sl-fee-s').textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(sellFeeSL);
+        }
+    }
+
+    function shortcutPrice(mode, percentage) {
+        const buyPrice = parseFloat(document.getElementById('in-buy-price').value);
+        if(isNaN(buyPrice) || buyPrice <= 0) return;
+
+        const target = buyPrice * (1 + (percentage / 100));
+        
+        if(mode === 'tp') {
+            document.getElementById('in-tp-price').value = target.toFixed(6);
+        } else if(mode === 'sl') {
+            document.getElementById('in-sl-price').value = target.toFixed(6);
+        }
+        calcularEstrategia();
+    }
+
+    // Renderizar ejecución inicial automática al cargar la pantalla
+    window.onload = calcularEstrategia;
+</script>
+</body>
+</html>
